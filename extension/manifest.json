@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vord markets",
   "short_name": "Vord",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Your X feed, turned into prediction markets on Solana. Interest model runs 100% on your device.",
   "icons": {
     "16": "icons/16.png",

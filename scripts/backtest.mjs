@@ -1,6 +1,6 @@
 // Feed sanity checks + per-topic recommendation backtest.
 // Usage: node scripts/backtest.mjs [feed origin]   (default http://localhost:3000)
-import { emptyProfile, record, recommend, pickForced, score, enrich, markShown, TOPICS } from "../lib/engine.js";
+import { emptyProfile, record, recommend, pickForced, score, enrich, markShown, classify, TOPICS } from "../lib/engine.js";
 
 const BASE = (process.argv[2] || process.env.FEED_URL || "http://localhost:3000").replace(/\/$/, "");
 const res = await fetch(`${BASE}/api/markets`, { headers: { "user-agent": "Mozilla/5.0 vord-backtest" } });
@@ -86,6 +86,31 @@ for (const t of TOPICS) {
   }
 }
 ok("8 forced picks per topic stay on topic", offTopic.length === 0, offTopic.slice(0, 3).join(" | "));
+
+// A header-style post ("S O L A N A") still reads as its topic.
+const spaced = classify("Good things grow here.\n\nS O L A N A🍆");
+ok("letter-spaced words are read", spaced.sol === 1, JSON.stringify(spaced));
+
+// A real mixed profile: four Tech & Space likes, three Bitcoin, one Solana, one
+// AI, plus one football post read in passing. Pressing "Show a market now" 16
+// times on a post with no topic must stay on the main interests, never cycle
+// into the topic the user only glanced at.
+let mixed = emptyProfile(now - 3600e3);
+for (const t of ["space", "space", "space", "btc", "btc", "btc", "sol", "ai"]) {
+  mixed = record(mixed, { action: "like", text: POSTS[t][mixed.events % 3], now: now - 1800e3 }).profile;
+}
+mixed = record(mixed, { action: "like", text: POSTS.space[0] + " again", now: now - 1800e3 }).profile;
+mixed = record(mixed, { action: "dwell", text: POSTS.soccer[0], now: now - 1700e3 }).profile;
+const mainTop = Math.max(...Object.values(mixed.topics));
+const glanced = [];
+let mstate = {};
+for (let i = 0; i < 16; i++) {
+  const r = pickForced(mixed, enriched, mstate, { context: "Good things grow here.", now: now + i * 1000 });
+  if (!r) break;
+  if (!mixed.counts[r.topic] && (mixed.topics[r.topic] || 0) / mainTop < 0.25) glanced.push(`${i + 1}: ${r.market.title.slice(0, 40)} · ${r.reason}`);
+  mstate = markShown(mstate, r.market, now + i * 1000);
+}
+ok("16 forced picks stay on the user's main topics", glanced.length === 0, glanced.slice(0, 3).join(" | "));
 
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
