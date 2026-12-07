@@ -182,6 +182,17 @@ ok("posts that name a game or person get that market", named.every((n) => n.good
 const emirates = classify("The @emirates NBA Cup");
 ok("handles don't leak topics (@emirates is not Macro)", !emirates.macro && emirates.nba === 1, JSON.stringify(emirates));
 
+// Crypto in general ("digital assets", "stablecoins") without naming a chain
+// still gets a crypto market, even for a user whose top interest is macro.
+let macroLed = emptyProfile(now - 3600e3);
+for (const text of [...POSTS.macro, POSTS.btc[0]]) macroLed = record(macroLed, { action: "like", text, now: now - 1800e3 }).profile;
+const anyCrypto = enriched.some((m) => ["btc", "eth", "sol"].some((id) => (m._topics[id] || 0) >= 0.5));
+const generic = ["JUST IN: UK to expand use of digital assets into its financial markets", "Crypto market is bleeding today", "Tokenized treasuries hit $10B onchain"].map((post) => {
+  const r = pickForced(macroLed, enriched, {}, { context: post, now });
+  return { post, good: !anyCrypto || (["btc", "eth", "sol"].includes(r?.topic) && r.reason === "Matches the crypto post you're looking at"), got: `${r?.topic}: ${r?.market.title.slice(0, 30)}` };
+});
+ok("general crypto posts get a crypto market", generic.every((g) => g.good), generic.filter((g) => !g.good).map((g) => `${g.post.slice(0, 25)} → ${g.got}`).join(" | "));
+
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
 const claims = enriched.filter((m) => !(m._topics.btc > 0)).map((m) => score(fresh, m, { now }).reason).filter((r) => /you /i.test(r));
