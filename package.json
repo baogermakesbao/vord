@@ -1,6 +1,6 @@
 {
   "name": "vord",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "description": "Your X feed, turned into prediction markets on Solana. Interest model runs 100% on your device.",
   "type": "module",
   "private": true,
@@ -12,6 +12,7 @@
     "feed": "node server/feed.mjs",
     "ext": "node scripts/build-extension.mjs",
     "backtest": "node scripts/backtest.mjs",
+    "test": "node scripts/security-test.mjs",
     "snapshot": "node scripts/jupiter-snapshot.mjs"
   }
 }

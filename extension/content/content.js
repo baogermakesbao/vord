@@ -137,8 +137,11 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const LABEL = { sol: "Solana", btc: "Bitcoin", eth: "Ethereum", macro: "Macro", ai: "AI", nfl: "NFL", nba: "NBA", soccer: "Football", politics: "Politics", culture: "Culture", space: "Tech & Space" };
 
+  const MARKET_URL = /^https:\/\/(jup\.ag\/prediction|world\.xyz\/event)\/[A-Za-z0-9_-]{1,128}(\?[^"'<>\s]{0,300})?$/;
+
   let hideTimer;
   function show(c) {
+    if (!c || !MARKET_URL.test(String(c.url))) return;
     clearTimeout(hideTimer);
     const yes = cents(c.yes);
     const topic = LABEL[c.topic] || "Trending";
@@ -159,7 +162,7 @@
           ${
             yes == null
               ? ""
-              : `<div class="gauge" style="--v:${yes};--gc:${yes >= 50 ? "var(--green)" : "var(--red)"}" aria-label="${yes}% chance">
+              : `<div class="gauge" style="--v:${Number(yes)};--gc:${yes >= 50 ? "var(--green)" : "var(--red)"}" aria-label="${yes}% chance">
             <svg viewBox="0 0 64 36" aria-hidden="true"><path class="trk" d="M5 32a27 27 0 0 1 54 0" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100"/><path class="val" d="M5 32a27 27 0 0 1 54 0" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100"/></svg>
             <b data-to="${yes}" data-unit="%">${yes}%</b><small>chance</small>
           </div>`
@@ -217,8 +220,9 @@
     setTimeout(() => card.remove(), 420);
   }
 
-  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg?.type === "ping") reply({ ok: true });
+    if (sender.id !== chrome.runtime.id) return;
     if (msg?.type === "show" && msg.card) {
       show(msg.card);
       reply({ ok: true });

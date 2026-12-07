@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ext = join(root, "extension");
 const feed = (process.argv[2] || process.env.FEED_URL || "https://vord.markets").replace(/\/$/, "");
+const feedUrl = new URL(feed);
+if (feedUrl.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(feedUrl.hostname)) {
+  throw new Error(`feed must be https (or http on localhost): ${feed}`);
+}
 
 mkdirSync(join(ext, "lib"), { recursive: true });
 copyFileSync(join(root, "lib/engine.js"), join(ext, "lib/engine.js"));

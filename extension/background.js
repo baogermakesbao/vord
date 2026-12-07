@@ -1,9 +1,13 @@
 import { emptyProfile, record, recommend, markShown, topTopics, enrich, withUtm, decay } from "./lib/engine.js";
 import { snapshotMarkets } from "./lib/catalog.js";
 import { FEED_URL } from "./config.js";
-import { VENUES, venueOf } from "./lib/venues.js";
+import { VENUES, venueOf, cleanMarkets, safeMarketUrl } from "./lib/venues.js";
 
 const DEFAULT_SETTINGS = { enabled: true, sensitivity: "medium", cooldownMin: 4, dailyCap: 12 };
+const ACTIONS = new Set(["like", "repost", "reply", "bookmark"]);
+const SENSITIVITY = new Set(["low", "medium", "high"]);
+const MAX_TEXT = 2000;
+const MAX_FEED_BYTES = 8 * 1024 * 1024;
 const FEED_TTL = 5 * 60 * 1000;
 
 const get = (keys) => chrome.storage.local.get(keys);
@@ -25,13 +29,21 @@ async function refreshFeed(force = false) {
   if (!force && feed && Date.now() - feed.fetchedAt < FEED_TTL) return feed;
   let next;
   try {
-    const r = await fetch(`${FEED_URL}/api/markets`, { cache: "no-store" });
+    const r = await fetch(`${FEED_URL}/api/markets`, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(String(r.status));
-    const j = await r.json();
-    if (!Array.isArray(j.markets) || !j.markets.length) throw new Error("empty feed");
-    next = { source: j.source, venue: j.venue, markets: j.markets, fetchedAt: Date.now() };
+    const body = await r.text();
+    if (body.length > MAX_FEED_BYTES) throw new Error("feed too large");
+    const j = JSON.parse(body);
+    const list = cleanMarkets(j.markets);
+    if (!list.length) throw new Error("empty feed");
+    next = {
+      source: j.source === "live" ? "live" : "snapshot",
+      venue: VENUES[j.venue] ? j.venue : "jupiter",
+      markets: list,
+      fetchedAt: Date.now(),
+    };
   } catch {
-    next = { source: "offline", venue: "jupiter", markets: snapshotMarkets(), fetchedAt: Date.now() };
+    next = { source: "offline", venue: "jupiter", markets: cleanMarkets(snapshotMarkets()), fetchedAt: Date.now() };
   }
   await set({ feed: next });
   return next;
@@ -56,8 +68,17 @@ function cardPayload(rec, source) {
     score: rec.score,
     source,
     venue: venueOf(m).name,
-    url: withUtm(m.url, rec.topic || "recommendation"),
+    url: safeMarketUrl(withUtm(m.url, rec.topic || "recommendation"), m.venue) || venueOf(m).home,
   };
+}
+
+const text = (s) => (typeof s === "string" ? s.slice(0, MAX_TEXT) : "");
+
+function cleanSettings(s = {}) {
+  const out = {};
+  if (typeof s.enabled === "boolean") out.enabled = s.enabled;
+  if (SENSITIVITY.has(s.sensitivity)) out.sensitivity = s.sensitivity;
+  return out;
 }
 
 async function maybeRecommend({ context = "", force = false } = {}) {
@@ -94,17 +115,17 @@ async function handle(msg) {
   switch (msg.type) {
     case "engage": {
       const st = await load();
-      if (!st.settings.enabled) return { ok: true };
-      const { profile } = record(st.profile, { action: msg.action, text: msg.text });
+      if (!st.settings.enabled || !ACTIONS.has(msg.action) || !text(msg.text)) return { ok: true };
+      const { profile } = record(st.profile, { action: msg.action, text: text(msg.text) });
       await set({ profile, stats: { ...st.stats, signals: st.stats.signals + 1 } });
-      return { card: await maybeRecommend({ context: msg.text }) };
+      return { card: await maybeRecommend({ context: text(msg.text) }) };
     }
     case "view": {
       const st = await load();
-      if (!st.settings.enabled) return { ok: true };
-      const { profile } = record(st.profile, { action: "dwell", text: msg.text });
+      if (!st.settings.enabled || !text(msg.text)) return { ok: true };
+      const { profile } = record(st.profile, { action: "dwell", text: text(msg.text) });
       await set({ profile });
-      return { card: await maybeRecommend({ context: msg.text }) };
+      return { card: await maybeRecommend({ context: text(msg.text) }) };
     }
     case "click": {
       const st = await load();
@@ -117,6 +138,7 @@ async function handle(msg) {
       return { ok: true };
     }
     case "mute": {
+      if (typeof msg.topic !== "string" || msg.topic.length > 32) return { ok: false };
       const st = await load();
       const muted = [...new Set([...(st.recState.muted || []), msg.topic])].filter(Boolean);
       await set({ recState: { ...st.recState, muted } });
@@ -142,7 +164,7 @@ async function handle(msg) {
     }
     case "settings": {
       const st = await load();
-      await set({ settings: { ...st.settings, ...msg.settings } });
+      await set({ settings: { ...st.settings, ...cleanSettings(msg.settings) } });
       return { ok: true };
     }
     case "clear": {
@@ -162,8 +184,19 @@ async function handle(msg) {
   return { error: "unknown message" };
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  handle(msg).then(reply, (e) => reply({ error: String(e) }));
+// A compromised X renderer can send anything over the content script's
+// channel, so X tabs get a fixed set of message types; settings, data wipes
+// and picks are reserved for the extension's own pages.
+const FROM_CONTENT = new Set(["engage", "view", "click", "snooze", "mute"]);
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  const ownPage = sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL(""));
+  const fromX = sender.id === chrome.runtime.id && sender.tab && /^https:\/\/(x|twitter)\.com\//.test(sender.url || "");
+  if (!msg || typeof msg.type !== "string" || !(ownPage || (fromX && FROM_CONTENT.has(msg.type)))) {
+    reply({ error: "forbidden" });
+    return false;
+  }
+  handle(msg).then(reply, () => reply({ error: "failed" }));
   return true;
 });
 

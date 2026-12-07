@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Syntax
+        run: for f in lib/*.js server/*.mjs scripts/*.mjs extension/*.js extension/*/*.js; do node --check "$f"; done
+
+      - name: Security tests
+        run: node scripts/security-test.mjs
+
+      - name: Build extension
+        run: node scripts/build-extension.mjs && node --check extension/lib/catalog.js
+
+      - name: Feed server and backtest
+        run: |
+          node server/feed.mjs > feed.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -fs http://127.0.0.1:3000/api/markets | grep -q '"source":"live"' && break
+            sleep 2
+          done
+          curl -sI http://127.0.0.1:3000/api/markets | grep -i x-content-type-options
+          node scripts/backtest.mjs http://127.0.0.1:3000
+
+      - name: Production backtest
+        run: node scripts/backtest.mjs https://vord.markets

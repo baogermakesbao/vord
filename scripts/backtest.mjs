@@ -3,7 +3,12 @@
 import { emptyProfile, record, recommend, enrich, markShown, TOPICS } from "../lib/engine.js";
 
 const BASE = (process.argv[2] || process.env.FEED_URL || "http://localhost:3000").replace(/\/$/, "");
-const feed = await (await fetch(`${BASE}/api/markets`, { headers: { "user-agent": "Mozilla/5.0 vord-backtest" } })).json();
+const res = await fetch(`${BASE}/api/markets`, { headers: { "user-agent": "Mozilla/5.0 vord-backtest" } });
+if (!res.ok) {
+  console.log(`FAIL  feed loads  — HTTP ${res.status} from ${BASE}/api/markets`);
+  process.exit(1);
+}
+const feed = await res.json();
 const now = Date.now();
 let fails = 0;
 const ok = (name, cond, info = "") => {
@@ -27,7 +32,7 @@ const POSTS = {
   btc: ["Bitcoin just broke out, saylor buying more btc", "The bitcoin ETF flows are huge today", "Satoshi coins moving would be wild for btc"],
   eth: ["Ethereum staking yields after the pectra upgrade", "Vitalik on rollups and layer 2 scaling", "ETH is finally waking up"],
   macro: ["The Fed will cut rates at the next FOMC", "CPI inflation came in hot, powell is stuck", "Recession odds rising, treasury yields falling"],
-  ai: ["OpenAI just shipped a new frontier model", "Anthropic Claude is the best coding model", "Gemini tops the AI benchmark again"],
+  ai: ["OpenAI just shipped a new frontier model", "This new LLM is the best coding model yet", "Gemini tops the AI benchmark again"],
   nfl: ["Mahomes and the Chiefs look unstoppable in the NFL", "Josh Allen and the Bills are Super Bowl bound", "Lamar Jackson MVP season for the Ravens"],
   nba: ["Wembanyama is a generational NBA talent", "Jokic triple double again, Nuggets rolling", "Thunder and SGA are the NBA favorites"],
   soccer: ["Arsenal are winning the Premier League this year", "Haaland scores again for Man City", "Real Madrid in the Champions League final"],

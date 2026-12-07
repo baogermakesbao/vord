@@ -1,16 +1,29 @@
-# Vord
+<p align="center">
+  <a href="https://vord.markets"><img src="docs/banner.png" width="100%" alt="Vord: your X feed, turned into prediction markets on Solana"></a>
+</p>
 
-**Your X feed, turned into prediction markets on Solana.**
+<p align="center">
+  <a href="https://vord.markets"><b>vord.markets</b></a> ·
+  <a href="https://vord.markets/vord-extension.zip">Install the extension</a> ·
+  <a href="#run-it-locally">Run it locally</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/baogermakesbao/vord/actions/workflows/ci.yml"><img src="https://github.com/baogermakesbao/vord/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/baogermakesbao/vord/actions/workflows/codeql.yml"><img src="https://github.com/baogermakesbao/vord/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <img src="https://img.shields.io/badge/Chrome-MV3-9945FF" alt="Chrome MV3">
+  <img src="https://img.shields.io/badge/dependencies-0-14F195" alt="Zero dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6d6880" alt="MIT license"></a>
+</p>
 
 Vord is a Chrome extension. It learns what you care about from what you like, repost and reply to on X, entirely on your device, and when a live prediction market matches, it slides a small card into the corner of the page. One tap opens that exact market on [Jupiter Predict](https://jup.ag/prediction).
 
-- **Live demo:** [vord.markets](https://vord.markets) (try the engine in the browser, no install)
-- **Install:** [vord-extension.zip](https://vord.markets/vord-extension.zip), or build it from this repo (below)
-- Built for the [Solana Perps & Prediction Markets hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets), December 2026
+Built for the [Solana Perps & Prediction Markets hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets), December 2026.
 
-<p>
-  <img src="docs/card.png" width="420" alt="A Vord card on X: a live Solana market with its odds, why it was picked, and Open on Jupiter">
-  <img src="docs/popup.png" width="260" alt="The Vord popup: interest mix, signal counts and the live feed status">
+<p align="center">
+  <img src="docs/vord-card.png" width="420" alt="A Vord card on X: a live Solana market with its odds, why it was picked, and Open on Jupiter">
+  <img src="docs/vord-popup.png" width="260" alt="The Vord popup: interest mix, signal counts and the live feed status">
 </p>
 
 ## Why
@@ -19,16 +32,24 @@ People already argue about outcomes all day on X. Every like is a small forecast
 
 ## How it works
 
-<img src="docs/how-it-works.svg" alt="Architecture: on x.com, a content script reads the post you acted on and the on-device interest engine picks the best open market, shown as a Vord card. Market data flows in from Jupiter Predict through the Vord feed; nothing about you flows out. Open on Jupiter takes you to that market.">
+<img src="docs/how-it-works.png" width="100%" alt="Architecture: on x.com, a content script reads the post you acted on and the on-device interest engine picks the best open market, shown as a Vord card. Market data flows in from Jupiter Predict through the Vord feed; nothing about you flows out. Open on Jupiter takes you to that market.">
 
 1. **Signals.** The content script watches the actions you take on X (like, repost, reply, bookmark, and the posts you stop to read) and hands the post text to the service worker.
 2. **Interest model.** `lib/engine.js` maps text to 11 topics (Solana, Bitcoin, Ethereum, Macro, AI, NFL, NBA, Football, Politics, Culture, Tech & Space) with weighted keywords. Each action has a weight (a reply counts more than a like) and interests decay with a 72-hour half-life. The profile lives in `chrome.storage.local`.
 3. **Matching.** Every open market is scored on interest fit, terms you engage with, the post you are looking at right now, liquidity and time to close. A card only appears above a confidence threshold, with a cooldown, a daily cap, and no repeats of an event you have already seen in the last 24 hours.
 4. **Trading.** Each card links to that market's own page on Jupiter Predict, where it trades in USDC or JupUSD from any Solana wallet.
 
-## Privacy
+## Privacy and security
 
-The extension makes one kind of network request: `GET /api/markets`, the list of open markets. It sends nothing about you. Your interest profile, signal history and settings stay in `chrome.storage.local`, and "Clear data" in the popup wipes them.
+The extension makes one kind of network request: `GET /api/markets`, the list of open markets. It sends nothing about you, and no cookies. Your interest profile, signal history and settings stay in `chrome.storage.local`, and "Clear data" in the popup wipes them.
+
+Vord never touches a wallet, a key or a transaction. It only shows a link; trading happens on Jupiter. Because that link is the one thing that matters, it is checked three times:
+
+- **Feed server.** Upstream events are mapped by `lib/jupiter.js` and passed through `cleanMarket` in `lib/venues.js`: known fields only, bounded strings, numeric prices, and a link that must be `https://jup.ag/prediction/<id>` (or `https://world.xyz/event/<id>`) with a plain id.
+- **Service worker.** The extension runs the same filter on everything it downloads, caps the feed size, and accepts messages from X tabs only for a fixed set of actions. Settings, data wipes and forced picks are reserved for the extension's own pages.
+- **Card.** The content script re-checks the link before rendering, escapes every string, and draws inside a closed shadow root.
+
+Other measures: minimal permissions (`storage`, `alarms`, `scripting`, and host access to x.com and the feed only), a strict extension CSP, no remote code, no npm dependencies, and a feed server with security headers, request timeouts and per-IP rate limiting. `scripts/security-test.mjs` runs hostile inputs (`javascript:` links, look-alike domains, credentials in URLs, path tricks, oversized and malformed fields) against every layer. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Why Solana
 
@@ -41,11 +62,13 @@ The card is only useful if acting on it is instant and cheap: a $5 position on a
 | `extension/` | The Chrome MV3 extension: service worker, content script, card UI, popup |
 | `lib/engine.js` | Interest model and recommender. Pure ES module, no network, shared by the extension and the web demo |
 | `lib/jupiter.js` | Jupiter Predict source: fetches events, keeps open markets priced 2–98%, collapses recurring series |
+| `lib/venues.js` | Venue metadata and the market filter every feed passes through |
 | `lib/feed.js` | The feed: live Jupiter with a 5-minute background refresh, snapshot fallback, World when `WORLD_API_KEY` is set |
 | `lib/world.js` | [World](https://world.xyz) market source (optional) |
 | `lib/snapshot.json` | Captured real Jupiter markets, used offline or before the first live refresh |
 | `server/feed.mjs` | Zero-dependency HTTP server for `GET /api/markets` |
 | `scripts/backtest.mjs` | Feed checks plus a recommendation backtest across all 11 topics |
+| `scripts/security-test.mjs` | Hostile-input tests for the market filter and the card |
 
 ## Run it locally
 
@@ -65,18 +88,19 @@ Then open [x.com](https://x.com) and like a few posts about something you follow
 
 To use the hosted feed instead, skip step 1 and run `node scripts/build-extension.mjs` (defaults to `https://vord.markets`).
 
-Optional environment variables for the feed: `JUP_API_KEY` (a free key from the [Jupiter Developer Platform](https://developers.jup.ag/portal) raises the rate limit), `WORLD_API_KEY` (serve World markets instead), `PORT`.
+Optional environment variables for the feed: `JUP_API_KEY` (a free key from the [Jupiter Developer Platform](https://developers.jup.ag/portal) raises the rate limit), `WORLD_API_KEY` (serve World markets instead), `PORT`, and `HOST` (defaults to `127.0.0.1`). Keys are read from the environment only; never commit them.
 
 ## Tests
 
 ```bash
+node scripts/security-test.mjs                    # hostile inputs against the filter and the card
 node scripts/backtest.mjs                         # against your local feed
 node scripts/backtest.mjs https://vord.markets    # against production
 node scripts/jupiter-snapshot.mjs                 # refresh lib/snapshot.json
 ```
 
-The backtest checks that every market links to its own page, that prices and close times are sane, and that for each of the 11 topics, liking three posts produces five on-topic picks from five different events.
+The backtest checks that every market links to its own page, that prices and close times are sane, and that for each of the 11 topics, liking three posts produces five on-topic picks from five different events. CI runs both suites on every push, and CodeQL scans the code.
 
 ## License
 
-MIT
+[MIT](LICENSE)
