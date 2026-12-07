@@ -132,10 +132,13 @@ for (let i = 0; i < 20; i++) {
   tally[r.topic] = (tally[r.topic] || 0) + 1;
   lstate = markShown(lstate, r.market, now + i * 1000, r.topic);
 }
-const most = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0];
-const nbaOpen = enriched.some((m) => (m._topics.nba || 0) >= 0.5);
-const btcOpen = enriched.some((m) => (m._topics.btc || 0) >= 0.5);
-ok("20 forced picks follow the interest mix", (!btcOpen || most === "btc") && (tally.nba || 0) <= 2, JSON.stringify(tally) + (nbaOpen ? "" : " · no NBA open"));
+// Each topic's share of picks should track its weight among the topics that
+// have a market open right now (within three picks).
+const ledOpen = Object.keys(led.counts).filter((id) => enriched.some((m) => (m._topics[id] || 0) >= 0.5));
+const ledSum = ledOpen.reduce((s, id) => s + led.topics[id], 0);
+const expected = Object.fromEntries(ledOpen.map((id) => [id, +((20 * led.topics[id]) / ledSum).toFixed(1)]));
+const drift = ledOpen.filter((id) => Math.abs((tally[id] || 0) - expected[id]) > 3);
+ok("20 forced picks follow the interest mix", drift.length === 0, `got ${JSON.stringify(tally)} · expected ${JSON.stringify(expected)}`);
 
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
