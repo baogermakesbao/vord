@@ -22,7 +22,7 @@ ok("feed loads", Array.isArray(ms) && ms.length > 0, `${feed.source} · ${feed.v
 ok("count matches", feed.count === ms.length);
 ok("unique market ids", new Set(ms.map((m) => m.id)).size === ms.length);
 ok("every link opens its own market page", ms.every((m) => VENUE_URL[m.venue]?.test(m.url)));
-ok("prices within 1..99%", ms.every((m) => m.yes >= 0.01 && m.yes <= 0.99));
+ok("prices within 2..98%", ms.every((m) => m.yes >= 0.02 && m.yes <= 0.98));
 ok("nothing expired", ms.every((m) => !m.closeTime || m.closeTime > now));
 ok("titles and volumes present", ms.every((m) => m.title?.trim().length > 3 && Number.isFinite(m.volume)));
 
