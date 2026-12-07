@@ -249,6 +249,10 @@
       show(msg.card);
       reply({ ok: true });
     }
-    if (msg?.type === "context") reply({ text: textOf(onScreen()) });
+    // The whole post, not just its text: X's game and link cards name teams too.
+    if (msg?.type === "context") {
+      const a = onScreen();
+      reply({ text: a ? `${textOf(a)}\n${a.innerText}`.slice(0, 2000) : "" });
+    }
   });
 })();

@@ -158,6 +158,30 @@ for (let i = 0; i < 4; i++) {
 const gapOk = gapPicks.length === 4 && gapPicks.every((r) => /^No Ethereum market open right now/.test(r.reason) && (!cryptoOpen || ["btc", "sol"].includes(r.topic)));
 ok("Ethereum post in the hourly gap gets a crypto market", gapOk, gapPicks.map((r) => `${r.topic}: ${r.market.title.slice(0, 30)} · ${r.reason}`).slice(0, 2).join(" | "));
 
+// A post that names a game or a person gets that market first. Fixed markets
+// are added to the live list so the check doesn't depend on today's schedule.
+const fixture = (title, ev, tags) => enrich({ id: `${ev}-${title}`, title, tags, yes: 0.5, volume: 500, closeTime: now + 864e5, status: "active", venue: "world", url: `https://world.xyz/event/${ev}` });
+const withGames = [
+  ...enriched,
+  fixture("BOS Celtics vs ATL Hawks — BOS Celtics", "T-BOSATL", ["basketball", "nba"]),
+  fixture("BOS Celtics vs ATL Hawks — ATL Hawks", "T-BOSATL", ["basketball", "nba"]),
+  fixture("MIA Heat vs IND Pacers — IND Pacers", "T-MIAIND", ["basketball", "nba"]),
+  fixture("MIA Heat vs IND Pacers — MIA Heat", "T-MIAIND", ["basketball", "nba"]),
+  fixture("Elon Musk's Net Worth at Year-End 2026 — More than $1.4T", "T-MUSK", ["tech"]),
+];
+const named = [
+  ["The @emirates NBA Cup Semifinals begin TUESDAY NIGHT 🏆 BOS/ATL, 7:00pm/et. Four teams remain. NBA @NBA", "T-BOSATL", "BOS Celtics vs ATL Hawks"],
+  ["It's gameday in Indy‼️ Let's keep it rolling 💪 Miami HEAT @MiamiHEAT MIA IND Today", "T-MIAIND", "MIA Heat vs IND Pacers — MIA Heat"],
+  ["Sam Altman reacts to Elon Musk's prediction that money won't matter in 2036.", "T-MUSK", "Elon Musk's Net Worth"],
+].map(([post, , side]) => {
+  const r = pickForced(emptyProfile(now), withGames, {}, { context: post, now });
+  const good = !!r?.market.title.startsWith(side) && /^Matches the/.test(r.reason);
+  return { good, got: `${r?.market.title.slice(0, 40)} · ${r?.reason}` };
+});
+ok("posts that name a game or person get that market", named.every((n) => n.good), named.filter((n) => !n.good).map((n) => n.got).join(" | "));
+const emirates = classify("The @emirates NBA Cup");
+ok("handles don't leak topics (@emirates is not Macro)", !emirates.macro && emirates.nba === 1, JSON.stringify(emirates));
+
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
 const claims = enriched.filter((m) => !(m._topics.btc > 0)).map((m) => score(fresh, m, { now }).reason).filter((r) => /you /i.test(r));
