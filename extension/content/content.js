@@ -72,6 +72,27 @@
     true,
   );
 
+  // The post the user is looking at: the one open on a /status/ page, else the
+  // most visible post near the middle of the screen.
+  const onScreen = () => {
+    const posts = [...document.querySelectorAll('article[data-testid="tweet"]')];
+    if (/\/status\//.test(location.pathname) && posts[0]) {
+      const r = posts[0].getBoundingClientRect();
+      if (r.bottom > 0 && r.top < innerHeight) return posts[0];
+    }
+    let best = null;
+    let bestArea = 0;
+    for (const a of posts) {
+      const r = a.getBoundingClientRect();
+      const visible = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (visible > bestArea) {
+        bestArea = visible;
+        best = a;
+      }
+    }
+    return best;
+  };
+
   // ---------- dwell: what you actually stop to read ----------
   const seen = new WeakSet();
   const timers = new WeakMap();
@@ -227,5 +248,6 @@
       show(msg.card);
       reply({ ok: true });
     }
+    if (msg?.type === "context") reply({ text: textOf(onScreen()) });
   });
 })();

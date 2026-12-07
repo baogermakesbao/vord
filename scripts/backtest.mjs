@@ -1,6 +1,6 @@
 // Feed sanity checks + per-topic recommendation backtest.
 // Usage: node scripts/backtest.mjs [feed origin]   (default http://localhost:3000)
-import { emptyProfile, record, recommend, enrich, markShown, TOPICS } from "../lib/engine.js";
+import { emptyProfile, record, recommend, pickForced, score, enrich, markShown, TOPICS } from "../lib/engine.js";
 
 const BASE = (process.argv[2] || process.env.FEED_URL || "http://localhost:3000").replace(/\/$/, "");
 const res = await fetch(`${BASE}/api/markets`, { headers: { "user-agent": "Mozilla/5.0 vord-backtest" } });
@@ -61,9 +61,36 @@ for (const t of TOPICS) {
   const first = picks.slice(0, want);
   const onTopic = first.filter((r) => (r.market._topics[t.id] || 0) > 0).length;
   const events = new Set(first.map((r) => r.market.url)).size;
-  const good = want > 0 && first.length === want && onTopic === want && events === want;
+  if (!available) {
+    ok(`${t.label}: nothing open on this topic right now`, true, "skipped");
+    continue;
+  }
+  const good = first.length === want && onTopic === want && events === want;
   if (good) hits++;
   ok(`${t.label}: ${want} picks, on topic, ${want} different events`, good, `${onTopic}/${first.length} on topic · ${available} events on topic · e.g. ${first[0]?.market.title.slice(0, 50) ?? "none"}`);
 }
+// "Show a market now", pressed 8 times: every pick stays on the user's topic,
+// cycling through what is open instead of jumping to unrelated markets.
+const offTopic = [];
+for (const t of TOPICS) {
+  let p = emptyProfile();
+  p = record(p, { action: "like", text: POSTS[t.id][0] }).profile;
+  let state = {};
+  const open = enriched.some((m) => (m._topics[t.id] || 0) >= 0.5);
+  for (let i = 0; i < 8; i++) {
+    const r = pickForced(p, enriched, state, { context: POSTS[t.id][0], now });
+    if (!r) break;
+    if (open ? (r.market._topics[t.id] || 0) < 0.5 : r.reason !== `No ${t.label} market open right now`)
+      offTopic.push(`${t.label}: ${r.market.title.slice(0, 40)} · ${r.reason}`);
+    state = markShown(state, r.market, now + i);
+  }
+}
+ok("8 forced picks per topic stay on topic", offTopic.length === 0, offTopic.slice(0, 3).join(" | "));
+
+// A card's reason never claims an interest the user doesn't have.
+const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
+const claims = enriched.filter((m) => !(m._topics.btc > 0)).map((m) => score(fresh, m, { now }).reason).filter((r) => /you /i.test(r));
+ok("reasons only cite real engagement", claims.length === 0, claims.slice(0, 2).join(" | "));
+
 console.log(`\nbacktest ${hits}/${TOPICS.length} topics · ${fails} failures`);
 process.exit(fails ? 1 : 0);

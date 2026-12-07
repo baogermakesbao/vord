@@ -1,4 +1,4 @@
-import { emptyProfile, record, recommend, markShown, topTopics, enrich, withUtm, decay } from "./lib/engine.js";
+import { emptyProfile, record, recommend, pickForced, markShown, topTopics, enrich, withUtm, decay, classify, TOPICS } from "./lib/engine.js";
 import { snapshotMarkets } from "./lib/catalog.js";
 import { FEED_URL } from "./config.js";
 import { VENUES, venueOf, cleanMarkets, safeMarketUrl } from "./lib/venues.js";
@@ -81,24 +81,32 @@ function cleanSettings(s = {}) {
   return out;
 }
 
+// Said plainly when nothing on the user's topics is open, so a fallback card
+// never claims an interest the user doesn't have.
+function noMatchReason(profile, context) {
+  const fromPost = Object.entries(context ? classify(context) : {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const id = fromPost || topTopics(profile, 1)[0]?.id;
+  const label = TOPICS.find((t) => t.id === id)?.label;
+  const venue = VENUES.world.name;
+  return label ? `No ${label} market open on ${venue} now · most traded` : `Most traded on ${venue} right now`;
+}
+
 async function maybeRecommend({ context = "", force = false } = {}) {
   const st = await load();
   if (!st.settings.enabled && !force) return null;
   const list = await markets();
-  const opts = {
-    context,
-    sensitivity: force ? "high" : st.settings.sensitivity,
-    cooldownMs: force ? 0 : st.settings.cooldownMin * 60 * 1000,
-    dailyCap: force ? Infinity : st.settings.dailyCap,
-    minEvents: force ? 0 : 3,
-  };
-  const state = force ? { ...st.recState, snoozeUntil: 0, lastShownAt: 0 } : st.recState;
-  let rec = recommend(st.profile, list, state, opts);
-  if (!rec && force) rec = recommend(st.profile, list, { muted: st.recState.muted, shown: st.recState.shown }, { ...opts, threshold: 0 });
+  let rec = force
+    ? pickForced(st.profile, list, st.recState, { context })
+    : recommend(st.profile, list, st.recState, {
+        context,
+        sensitivity: st.settings.sensitivity,
+        cooldownMs: st.settings.cooldownMin * 60 * 1000,
+        dailyCap: st.settings.dailyCap,
+      });
   if (!rec && force && list.length) {
     const recent = st.recState.shown || {};
     const top = [...list].sort((a, b) => (recent[a.id] || 0) - (recent[b.id] || 0) || (b.volume || 0) - (a.volume || 0))[0];
-    rec = { market: top, topic: Object.keys(top._topics)[0] || null, reason: "Most traded right now", score: 0 };
+    rec = { market: top, topic: Object.keys(top._topics)[0] || null, reason: noMatchReason(st.profile, context), score: 0 };
   }
   if (!rec) return null;
   const shown = markShown(st.recState, rec.market);
@@ -174,8 +182,13 @@ async function handle(msg) {
     case "refresh":
       return { feed: await refreshFeed(true) };
     case "pickNow": {
-      const card = await maybeRecommend({ force: true });
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true, url: X_TABS });
+      let context = "";
+      if (tab?.id && (await ensureInjected(tab.id))) {
+        const r = await chrome.tabs.sendMessage(tab.id, { type: "context" }).catch(() => null);
+        context = text(r?.text);
+      }
+      const card = await maybeRecommend({ force: true, context });
       if (!tab?.id || !card || !(await ensureInjected(tab.id))) return { delivered: false, onX: !!tab, card };
       const r = await chrome.tabs.sendMessage(tab.id, { type: "show", card }).catch(() => null);
       return { delivered: !!r?.ok, onX: true, card };
