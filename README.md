@@ -20,7 +20,7 @@ People already argue about outcomes all day on X. Every like is a small forecast
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Browser["Your browser (nothing leaves it)"]
     X["x.com<br/>like · repost · reply"] -->|post text| CS["content script"]
     CS --> SW["service worker<br/>interest model (lib/engine.js)"]
