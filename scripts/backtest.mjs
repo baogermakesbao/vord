@@ -80,7 +80,7 @@ for (const t of TOPICS) {
   for (let i = 0; i < 8; i++) {
     const r = pickForced(p, enriched, state, { context: POSTS[t.id][0], now });
     if (!r) break;
-    if (open ? (r.market._topics[t.id] || 0) < 0.5 : r.reason !== `No ${t.label} market open right now`)
+    if (open ? (r.market._topics[t.id] || 0) < 0.5 : !r.reason.startsWith(`No ${t.label} market open right now`))
       offTopic.push(`${t.label}: ${r.market.title.slice(0, 40)} · ${r.reason}`);
     state = markShown(state, r.market, now + i);
   }
@@ -139,6 +139,24 @@ const ledSum = ledOpen.reduce((s, id) => s + led.topics[id], 0);
 const expected = Object.fromEntries(ledOpen.map((id) => [id, +((20 * led.topics[id]) / ledSum).toFixed(1)]));
 const drift = ledOpen.filter((id) => Math.abs((tally[id] || 0) - expected[id]) > 3);
 ok("20 forced picks follow the interest mix", drift.length === 0, `got ${JSON.stringify(tally)} · expected ${JSON.stringify(expected)}`);
+
+// The hourly gap: crypto up/down rounds close on the hour and the next one
+// lists a couple of minutes later. An Ethereum post then gets another crypto
+// market, labelled as such, even for a user whose interests are elsewhere.
+const gap = enriched.filter((m) => !/up or down/i.test(m.title));
+let pol = emptyProfile(now - 3600e3);
+for (const text of [...POSTS.politics, POSTS.space[0]]) pol = record(pol, { action: "like", text, now: now - 1800e3 }).profile;
+const cryptoOpen = gap.some((m) => ["btc", "sol", "eth"].some((id) => (m._topics[id] || 0) >= 0.5));
+const gapPicks = [];
+let gstate = {};
+for (let i = 0; i < 4; i++) {
+  const r = pickForced(pol, gap, gstate, { context: "JUST IN: BitMine buys another 8,623 Ethereum, now holds 6.1M $ETH", now: now + i });
+  if (!r) break;
+  gapPicks.push(r);
+  gstate = markShown(gstate, r.market, now + i, r.topic);
+}
+const gapOk = gapPicks.length === 4 && gapPicks.every((r) => /^No Ethereum market open right now/.test(r.reason) && (!cryptoOpen || ["btc", "sol"].includes(r.topic)));
+ok("Ethereum post in the hourly gap gets a crypto market", gapOk, gapPicks.map((r) => `${r.topic}: ${r.market.title.slice(0, 30)} · ${r.reason}`).slice(0, 2).join(" | "));
 
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;
