@@ -28,7 +28,7 @@ flowchart TB
   end
   Feed["Market feed<br/>GET /api/markets<br/>(lib/feed.js)"] -->|open markets, no user data| SW
   Jup["Jupiter Predict API"] --> Feed
-  Card -->|Open on Jupiter| Market["jup.ag/prediction/&lt;event&gt;"]
+  Card -->|Open on Jupiter| Market["jup.ag/prediction/EVENT_ID"]
 ```
 
 1. **Signals.** The content script watches the actions you take on X (like, repost, reply, bookmark, and the posts you stop to read) and hands the post text to the service worker.
