@@ -19,7 +19,7 @@ People already argue about outcomes all day on X. Every like is a small forecast
 
 ## How it works
 
-<img src="docs/architecture.svg" alt="Architecture: on x.com, a content script reads the post you acted on and the on-device interest engine picks the best open market, shown as a Vord card. Market data flows in from Jupiter Predict through the Vord feed; nothing about you flows out. Open on Jupiter takes you to that market.">
+<img src="docs/how-it-works.svg" alt="Architecture: on x.com, a content script reads the post you acted on and the on-device interest engine picks the best open market, shown as a Vord card. Market data flows in from Jupiter Predict through the Vord feed; nothing about you flows out. Open on Jupiter takes you to that market.">
 
 1. **Signals.** The content script watches the actions you take on X (like, repost, reply, bookmark, and the posts you stop to read) and hands the post text to the service worker.
 2. **Interest model.** `lib/engine.js` maps text to 11 topics (Solana, Bitcoin, Ethereum, Macro, AI, NFL, NBA, Football, Politics, Culture, Tech & Space) with weighted keywords. Each action has a weight (a reply counts more than a like) and interests decay with a 72-hour half-life. The profile lives in `chrome.storage.local`.
