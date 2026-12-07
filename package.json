@@ -1,6 +1,6 @@
 {
   "name": "vord",
-  "version": "0.3.3",
+  "version": "0.3.5",
   "description": "Your X feed, turned into prediction markets on Solana. Interest model runs 100% on your device.",
   "type": "module",
   "private": true,

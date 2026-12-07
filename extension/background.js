@@ -111,7 +111,7 @@ async function maybeRecommend({ context = "", force = false } = {}) {
   if (!rec) return null;
   // Forced picks start the cooldown too, so an automatic card from scrolling
   // can't replace the one the user just asked for.
-  const shown = markShown(st.recState, rec.market);
+  const shown = markShown(st.recState, rec.market, Date.now(), rec.topic);
   await set({
     recState: shown,
     stats: { ...st.stats, shown: st.stats.shown + 1 },

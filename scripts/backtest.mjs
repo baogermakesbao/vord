@@ -108,9 +108,34 @@ for (let i = 0; i < 16; i++) {
   const r = pickForced(mixed, enriched, mstate, { context: "Good things grow here.", now: now + i * 1000 });
   if (!r) break;
   if (!mixed.counts[r.topic] && (mixed.topics[r.topic] || 0) / mainTop < 0.25) glanced.push(`${i + 1}: ${r.market.title.slice(0, 40)} · ${r.reason}`);
-  mstate = markShown(mstate, r.market, now + i * 1000);
+  mstate = markShown(mstate, r.market, now + i * 1000, r.topic);
 }
 ok("16 forced picks stay on the user's main topics", glanced.length === 0, glanced.slice(0, 3).join(" | "));
+
+// Handles, plurals and the "reposted" line carry the topic too.
+const seeker = classify("$16K+ up for grabs for anyone shipping a @solanamobile app > 5 winners > $6,250 USDC + Seekers");
+ok("@solanamobile / Seekers post reads as Solana", seeker.sol === 1, JSON.stringify(seeker));
+const traps = ["HOU Rockets vs LA Clippers", "Fashion models in Paris", "Bills vs Patriots"].map((t) => [t, classify(t)]);
+ok("team names don't leak into other topics", !traps.some(([, c]) => c.space || c.ai), JSON.stringify(traps));
+
+// Rotation follows the interest mix: a Bitcoin-led profile with one NBA like,
+// 20 presses on a post with no topic. Bitcoin leads; NBA stays rare.
+let led = emptyProfile(now - 3600e3);
+for (const t of ["btc", "btc", "btc", "btc", "space", "space", "ai", "sol", "nba"]) {
+  led = record(led, { action: "like", text: POSTS[t][led.events % 3], now: now - 1800e3 }).profile;
+}
+const tally = {};
+let lstate = {};
+for (let i = 0; i < 20; i++) {
+  const r = pickForced(led, enriched, lstate, { context: "one week left, submit by Dec 15", now: now + i * 1000 });
+  if (!r) break;
+  tally[r.topic] = (tally[r.topic] || 0) + 1;
+  lstate = markShown(lstate, r.market, now + i * 1000, r.topic);
+}
+const most = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0];
+const nbaOpen = enriched.some((m) => (m._topics.nba || 0) >= 0.5);
+const btcOpen = enriched.some((m) => (m._topics.btc || 0) >= 0.5);
+ok("20 forced picks follow the interest mix", (!btcOpen || most === "btc") && (tally.nba || 0) <= 2, JSON.stringify(tally) + (nbaOpen ? "" : " · no NBA open"));
 
 // A card's reason never claims an interest the user doesn't have.
 const fresh = record(emptyProfile(), { action: "like", text: POSTS.btc[0] }).profile;

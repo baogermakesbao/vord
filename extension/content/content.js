@@ -28,7 +28,8 @@
     const who = article.querySelector('[data-testid="User-Name"]')?.innerText || "";
     const card = article.querySelector('[data-testid="card.wrapper"]')?.innerText || "";
     const alt = [...article.querySelectorAll("img[alt]")].map((i) => i.alt).filter((a) => a && a !== "Image").join(" ");
-    return [body, card, alt, who.split("\n").slice(0, 2).join(" ")].join(" ").slice(0, 1200).trim();
+    const via = article.querySelector('[data-testid="socialContext"]')?.innerText || "";
+    return [body, card, alt, who.split("\n").slice(0, 2).join(" "), via].join(" ").slice(0, 1200).trim();
   };
 
   let pendingRepost = null;
