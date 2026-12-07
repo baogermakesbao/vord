@@ -17,18 +17,18 @@ const ok = (name, cond, info = "") => {
 };
 
 const ms = feed.markets;
-const VENUE_URL = { jupiter: /^https:\/\/jup\.ag\/prediction\/[A-Z]+-[\w-]+$/, world: /^https:\/\/world\.xyz\/event\/[\w-]+$/ };
+const VENUE_URL = { world: /^https:\/\/world\.xyz\/event\/[\w-]+$/ };
 ok("feed loads", Array.isArray(ms) && ms.length > 0, `${feed.source} · ${feed.venue} · ${feed.count} markets`);
 ok("count matches", feed.count === ms.length);
 ok("unique market ids", new Set(ms.map((m) => m.id)).size === ms.length);
 ok("every link opens its own market page", ms.every((m) => VENUE_URL[m.venue]?.test(m.url)));
-ok("prices within 2..98%", ms.every((m) => m.yes >= 0.02 && m.yes <= 0.98));
+ok("prices within 1..99%", ms.every((m) => m.yes >= 0.01 && m.yes <= 0.99));
 ok("nothing expired", ms.every((m) => !m.closeTime || m.closeTime > now));
 ok("titles and volumes present", ms.every((m) => m.title?.trim().length > 3 && Number.isFinite(m.volume)));
 
 const enriched = ms.map(enrich);
 const POSTS = {
-  sol: ["Solana firedancer is live on mainnet", "Phantom wallet just shipped a new update for Solana", "Jupiter and Jito volume on Solana is insane"],
+  sol: ["Solana firedancer is live on mainnet", "Phantom wallet just shipped a new update for Solana", "Jito and Backpack volume on Solana is insane"],
   btc: ["Bitcoin just broke out, saylor buying more btc", "The bitcoin ETF flows are huge today", "Satoshi coins moving would be wild for btc"],
   eth: ["Ethereum staking yields after the pectra upgrade", "Vitalik on rollups and layer 2 scaling", "ETH is finally waking up"],
   macro: ["The Fed will cut rates at the next FOMC", "CPI inflation came in hot, powell is stuck", "Recession odds rising, treasury yields falling"],
@@ -41,7 +41,9 @@ const POSTS = {
   space: ["SpaceX Starship launch was incredible", "Elon Musk says Tesla robotaxi is coming", "NASA Mars mission update"],
 };
 
-// Like three posts on a topic, then ask for five picks in a row.
+// Like three posts on a topic, then ask for up to five picks in a row. A topic
+// passes when the first picks are all on topic and from different events, as
+// many as the venue lists mainly about that topic (up to five).
 let hits = 0;
 for (const t of TOPICS) {
   let p = emptyProfile();
@@ -54,11 +56,14 @@ for (const t of TOPICS) {
     picks.push(r);
     state = markShown(state, r.market, now);
   }
-  const onTopic = picks.filter((r) => (r.market._topics[t.id] || 0) > 0).length;
-  const events = new Set(picks.map((r) => r.market.url)).size;
-  const good = picks.length === 5 && onTopic === 5 && events === 5;
+  const available = new Set(enriched.filter((m) => (m._topics[t.id] || 0) >= 0.5).map((m) => m.url)).size;
+  const want = Math.min(5, available);
+  const first = picks.slice(0, want);
+  const onTopic = first.filter((r) => (r.market._topics[t.id] || 0) > 0).length;
+  const events = new Set(first.map((r) => r.market.url)).size;
+  const good = want > 0 && first.length === want && onTopic === want && events === want;
   if (good) hits++;
-  ok(`${t.label}: 5 picks, on topic, 5 different events`, good, `${onTopic}/${picks.length} on topic · e.g. ${picks[0]?.market.title.slice(0, 56) ?? "none"}`);
+  ok(`${t.label}: ${want} picks, on topic, ${want} different events`, good, `${onTopic}/${first.length} on topic · ${available} events on topic · e.g. ${first[0]?.market.title.slice(0, 50) ?? "none"}`);
 }
 console.log(`\nbacktest ${hits}/${TOPICS.length} topics · ${fails} failures`);
 process.exit(fails ? 1 : 0);

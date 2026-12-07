@@ -137,7 +137,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const LABEL = { sol: "Solana", btc: "Bitcoin", eth: "Ethereum", macro: "Macro", ai: "AI", nfl: "NFL", nba: "NBA", soccer: "Football", politics: "Politics", culture: "Culture", space: "Tech & Space" };
 
-  const MARKET_URL = /^https:\/\/(jup\.ag\/prediction|world\.xyz\/event)\/[A-Za-z0-9_-]{1,128}(\?[^"'<>\s]{0,300})?$/;
+  const MARKET_URL = /^https:\/\/world\.xyz\/event\/[A-Za-z0-9_-]{1,128}(\?[^"'<>\s]{0,300})?$/;
 
   let hideTimer;
   function show(c) {
@@ -180,7 +180,7 @@
         <footer>
           <button data-act="later">Not now</button>
           <button data-act="mute">Mute ${esc(topic)}</button>
-          <a data-act="go" href="${url}" target="_blank" rel="noopener">Open on ${esc(c.venue || "Jupiter")} <span>↗</span></a>
+          <a data-act="go" href="${url}" target="_blank" rel="noopener">Open on ${esc(c.venue || "World")} <span>↗</span></a>
         </footer>
       </article>`;
     const card = slot.firstElementChild;

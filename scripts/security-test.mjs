@@ -2,7 +2,7 @@
 // Usage: node scripts/security-test.mjs
 import { readFileSync } from "node:fs";
 import { cleanMarket, cleanMarkets, safeMarketUrl, MAX_MARKETS } from "../lib/venues.js";
-import { mapJupiterEvent } from "../lib/jupiter.js";
+import { mapWorldEvent } from "../lib/world.js";
 import { snapshotMarkets } from "../lib/catalog.js";
 import { emptyProfile, record, score } from "../lib/engine.js";
 
@@ -12,37 +12,37 @@ const ok = (name, cond) => {
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}`);
 };
 
-const good = { id: "m1", title: "Will SOL close above $200?", venue: "jupiter", url: "https://jup.ag/prediction/POLY-123", yes: 0.4, volume: 1000 };
+const good = { id: "m1", title: "Will SOL close above $200?", venue: "world", url: "https://world.xyz/event/KXBTC-26DEC", yes: 0.4, volume: 1000 };
 
 const BAD_URLS = [
   "javascript:alert(1)",
   "JaVaScRiPt:alert(1)",
   "data:text/html,<script>alert(1)</script>",
-  "http://jup.ag/prediction/POLY-1",
-  "https://jup.ag.evil.com/prediction/POLY-1",
-  "https://evil.com/https://jup.ag/prediction/POLY-1",
-  "https://jup.ag@evil.com/prediction/POLY-1",
-  Object.assign(new URL("https://jup.ag/prediction/POLY-1"), { username: "u", password: "p" }).href,
-  "https://jup.ag/swap/SOL-USDC",
-  "https://jup.ag/prediction/",
-  "https://jup.ag/prediction/POLY-1/../../swap",
-  "https://jup.ag/prediction/%2e%2e%2fswap",
-  'https://jup.ag/prediction/POLY-1"><img src=x onerror=alert(1)>',
-  "https://jup.ag:8443/prediction/POLY-1",
-  "//jup.ag/prediction/POLY-1",
-  "https://jup.ag/prediction/" + "A".repeat(600),
-  "https://world.xyz/event/X",
+  "http://world.xyz/event/KXBTC-1",
+  "https://world.xyz.evil.com/event/KXBTC-1",
+  "https://evil.com/https://world.xyz/event/KXBTC-1",
+  "https://world.xyz@evil.com/event/KXBTC-1",
+  Object.assign(new URL("https://world.xyz/event/KXBTC-1"), { username: "u", password: "p" }).href,
+  "https://world.xyz/wallet/withdraw",
+  "https://world.xyz/event/",
+  "https://world.xyz/event/KXBTC-1/../../wallet",
+  "https://world.xyz/event/%2e%2e%2fwallet",
+  'https://world.xyz/event/KXBTC-1"><img src=x onerror=alert(1)>',
+  "https://world.xyz:8443/event/KXBTC-1",
+  "//world.xyz/event/KXBTC-1",
+  "https://world.xyz/event/" + "A".repeat(600),
+  "https://www.world.xyz/event/KXBTC-1",
+  "https://jup.ag/prediction/POLY-1",
   null,
   42,
-  { toString: () => "https://jup.ag/prediction/POLY-1" },
+  { toString: () => "https://world.xyz/event/KXBTC-1" },
 ];
 
 for (const url of BAD_URLS) {
-  ok(`rejects link ${JSON.stringify(String(url)).slice(0, 70)}`, safeMarketUrl(url, "jupiter") === null && cleanMarket({ ...good, url }) === null);
+  ok(`rejects link ${JSON.stringify(String(url)).slice(0, 70)}`, safeMarketUrl(url, "world") === null && cleanMarket({ ...good, url }) === null);
 }
-ok("accepts a real Jupiter market link", safeMarketUrl(good.url, "jupiter") === good.url);
-ok("accepts a real World event link", safeMarketUrl("https://world.xyz/event/KXBTC-26DEC", "world") !== null);
-ok("link must match its own venue", safeMarketUrl(good.url, "world") === null);
+ok("accepts a real World event link", safeMarketUrl(good.url, "world") === good.url);
+ok("a venue other than World is dropped", cleanMarket({ ...good, venue: "jupiter", url: "https://jup.ag/prediction/POLY-1" }) === null);
 ok("unknown venue is dropped", cleanMarket({ ...good, venue: "evil" }) === null);
 
 const c = cleanMarket({
@@ -67,13 +67,13 @@ ok("control characters are stripped", !/[\u0000-\u001f]/.test(cleanMarket({ ...g
 ok("market count is capped", cleanMarkets(Array(MAX_MARKETS + 50).fill(good)).length === MAX_MARKETS);
 ok("non-array feed is empty", cleanMarkets({ length: 5 }).length === 0 && cleanMarkets(null).length === 0);
 
-const ev = (eventId) => ({
-  eventId,
-  metadata: { title: "Test" },
-  markets: [{ marketId: "m", status: "open", pricing: { buyYesPriceUsd: 500000, sellYesPriceUsd: 480000 } }],
+const ev = (ticker) => ({
+  ticker,
+  title: "Test",
+  markets: [{ ticker: "M-1", status: "active", yesBid: "0.48", yesAsk: "0.52" }],
 });
-ok("Jupiter event with a hostile id is skipped", mapJupiterEvent(ev("../../swap")).length === 0 && mapJupiterEvent(ev("a b")).length === 0);
-ok("Jupiter event with a normal id is kept", mapJupiterEvent(ev("POLY-123")).length === 1);
+ok("World event with a hostile id is skipped", mapWorldEvent(ev("../../wallet")).length === 0 && mapWorldEvent(ev("a b")).length === 0);
+ok("World event with a normal id is kept", mapWorldEvent(ev("KXBTC-26DEC")).length === 1);
 
 const TRAP = "constructor toString valueOf hasOwnProperty __proto__ prototype Solana firedancer";
 let prof = emptyProfile();

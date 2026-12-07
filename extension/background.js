@@ -38,12 +38,12 @@ async function refreshFeed(force = false) {
     if (!list.length) throw new Error("empty feed");
     next = {
       source: j.source === "live" ? "live" : "snapshot",
-      venue: VENUES[j.venue] ? j.venue : "jupiter",
+      venue: VENUES[j.venue] ? j.venue : "world",
       markets: list,
       fetchedAt: Date.now(),
     };
   } catch {
-    next = { source: "offline", venue: "jupiter", markets: cleanMarkets(snapshotMarkets()), fetchedAt: Date.now() };
+    next = { source: "offline", venue: "world", markets: cleanMarkets(snapshotMarkets()), fetchedAt: Date.now() };
   }
   await set({ feed: next });
   return next;
@@ -159,7 +159,7 @@ async function handle(msg) {
         topics: topTopics(profile, 8),
         events: profile.events,
         muted: st.recState.muted || [],
-        feed: { source: feed.source, venue: (VENUES[feed.venue] || VENUES.jupiter).name, count: feed.markets.length, fetchedAt: feed.fetchedAt, url: FEED_URL },
+        feed: { source: feed.source, venue: (VENUES[feed.venue] || VENUES.world).name, count: feed.markets.length, fetchedAt: feed.fetchedAt, url: FEED_URL },
       };
     }
     case "settings": {

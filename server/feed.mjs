@@ -1,5 +1,5 @@
 // Standalone market feed for the extension: GET /api/markets.
-// Usage: node server/feed.mjs   (PORT, HOST, JUP_API_KEY, WORLD_API_KEY optional)
+// Usage: node server/feed.mjs   (WORLD_API_KEY required; PORT, HOST optional)
 import { createServer } from "node:http";
 import { getFeed, warmFeed } from "../lib/feed.js";
 

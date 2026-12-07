@@ -83,7 +83,7 @@ async function render() {
 
   const feed = $("feed");
   feed.className = `feed ${s.feed.source === "live" ? "live" : ""}`;
-  feed.lastChild.textContent = `${s.feed.source === "live" ? "Live" : s.feed.source === "offline" ? "Offline" : "Snapshot"} · ${s.feed.venue || "Jupiter"} · ${s.feed.count} markets · v${chrome.runtime.getManifest().version}`;
+  feed.lastChild.textContent = `${s.feed.source === "live" ? "Live" : s.feed.source === "offline" ? "Offline" : "Snapshot"} · ${s.feed.venue || "World"} · ${s.feed.count} markets · v${chrome.runtime.getManifest().version}`;
 }
 
 $("enabled").addEventListener("change", async (e) => {

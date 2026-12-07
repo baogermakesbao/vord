@@ -1,12 +1,14 @@
-// Refresh lib/snapshot.json, the offline fallback feed, from Jupiter Predict.
-// Usage: node scripts/jupiter-snapshot.mjs
+// Refresh lib/snapshot.json, the offline fallback feed, from World.
+// Usage: WORLD_API_KEY=... node scripts/world-snapshot.mjs
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { fetchJupiterMarkets } from "../lib/jupiter.js";
+import { fetchWorldMarkets } from "../lib/world.js";
+import { cleanMarkets } from "../lib/venues.js";
 import { enrich, TOPICS } from "../lib/engine.js";
 
 const now = Date.now();
-const markets = await fetchJupiterMarkets({ key: process.env.JUP_API_KEY, now });
+if (!process.env.WORLD_API_KEY) throw new Error("set WORLD_API_KEY");
+const markets = cleanMarkets(await fetchWorldMarkets(process.env.WORLD_API_KEY));
 if (markets.length < 50) throw new Error(`only ${markets.length} markets`);
 
 const out = fileURLToPath(new URL("../lib/snapshot.json", import.meta.url));
