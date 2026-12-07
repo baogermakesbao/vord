@@ -1,0 +1,59 @@
+// Feed sanity checks + per-topic recommendation backtest.
+// Usage: node scripts/backtest.mjs [feed origin]   (default http://localhost:3000)
+import { emptyProfile, record, recommend, enrich, markShown, TOPICS } from "../lib/engine.js";
+
+const BASE = (process.argv[2] || process.env.FEED_URL || "http://localhost:3000").replace(/\/$/, "");
+const feed = await (await fetch(`${BASE}/api/markets`, { headers: { "user-agent": "Mozilla/5.0 vord-backtest" } })).json();
+const now = Date.now();
+let fails = 0;
+const ok = (name, cond, info = "") => {
+  if (!cond) fails++;
+  console.log(`${cond ? "PASS" : "FAIL"}  ${name}${info ? "  — " + info : ""}`);
+};
+
+const ms = feed.markets;
+const VENUE_URL = { jupiter: /^https:\/\/jup\.ag\/prediction\/[A-Z]+-[\w-]+$/, world: /^https:\/\/world\.xyz\/event\/[\w-]+$/ };
+ok("feed loads", Array.isArray(ms) && ms.length > 0, `${feed.source} · ${feed.venue} · ${feed.count} markets`);
+ok("count matches", feed.count === ms.length);
+ok("unique market ids", new Set(ms.map((m) => m.id)).size === ms.length);
+ok("every link opens its own market page", ms.every((m) => VENUE_URL[m.venue]?.test(m.url)));
+ok("prices within 2..98%", ms.every((m) => m.yes >= 0.02 && m.yes <= 0.98));
+ok("nothing expired", ms.every((m) => !m.closeTime || m.closeTime > now));
+ok("titles and volumes present", ms.every((m) => m.title?.trim().length > 3 && Number.isFinite(m.volume)));
+
+const enriched = ms.map(enrich);
+const POSTS = {
+  sol: ["Solana firedancer is live on mainnet", "Phantom wallet just shipped a new update for Solana", "Jupiter and Jito volume on Solana is insane"],
+  btc: ["Bitcoin just broke out, saylor buying more btc", "The bitcoin ETF flows are huge today", "Satoshi coins moving would be wild for btc"],
+  eth: ["Ethereum staking yields after the pectra upgrade", "Vitalik on rollups and layer 2 scaling", "ETH is finally waking up"],
+  macro: ["The Fed will cut rates at the next FOMC", "CPI inflation came in hot, powell is stuck", "Recession odds rising, treasury yields falling"],
+  ai: ["OpenAI just shipped a new frontier model", "Anthropic Claude is the best coding model", "Gemini tops the AI benchmark again"],
+  nfl: ["Mahomes and the Chiefs look unstoppable in the NFL", "Josh Allen and the Bills are Super Bowl bound", "Lamar Jackson MVP season for the Ravens"],
+  nba: ["Wembanyama is a generational NBA talent", "Jokic triple double again, Nuggets rolling", "Thunder and SGA are the NBA favorites"],
+  soccer: ["Arsenal are winning the Premier League this year", "Haaland scores again for Man City", "Real Madrid in the Champions League final"],
+  politics: ["Trump and Congress fight over the shutdown", "The 2028 election primary polls are moving", "The Senate vote on the bill is tomorrow"],
+  culture: ["GTA 6 trailer just dropped", "Taylor Swift new album breaks records", "This movie will win at the Oscars"],
+  space: ["SpaceX Starship launch was incredible", "Elon Musk says Tesla robotaxi is coming", "NASA Mars mission update"],
+};
+
+// Like three posts on a topic, then ask for five picks in a row.
+let hits = 0;
+for (const t of TOPICS) {
+  let p = emptyProfile();
+  for (const text of POSTS[t.id]) p = record(p, { action: "like", text }).profile;
+  let state = {};
+  const picks = [];
+  for (let i = 0; i < 5; i++) {
+    const r = recommend(p, enriched, state, { context: POSTS[t.id][i % 3], cooldownMs: 0, now });
+    if (!r) break;
+    picks.push(r);
+    state = markShown(state, r.market, now);
+  }
+  const onTopic = picks.filter((r) => (r.market._topics[t.id] || 0) > 0).length;
+  const events = new Set(picks.map((r) => r.market.url)).size;
+  const good = picks.length === 5 && onTopic === 5 && events === 5;
+  if (good) hits++;
+  ok(`${t.label}: 5 picks, on topic, 5 different events`, good, `${onTopic}/${picks.length} on topic · e.g. ${picks[0]?.market.title.slice(0, 56) ?? "none"}`);
+}
+console.log(`\nbacktest ${hits}/${TOPICS.length} topics · ${fails} failures`);
+process.exit(fails ? 1 : 0);

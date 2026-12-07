@@ -1,0 +1,17 @@
+{
+  "name": "vord",
+  "version": "0.2.1",
+  "description": "Your X feed, turned into prediction markets on Solana. Interest model runs 100% on your device.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "feed": "node server/feed.mjs",
+    "ext": "node scripts/build-extension.mjs",
+    "backtest": "node scripts/backtest.mjs",
+    "snapshot": "node scripts/jupiter-snapshot.mjs"
+  }
+}

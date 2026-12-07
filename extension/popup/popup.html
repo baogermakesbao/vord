@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Vord</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="welcome" id="welcome" hidden>
+        <h1>Vord is installed</h1>
+        <p>Use X as usual. When your likes, reposts and replies line up with an open prediction market, Vord shows it in the corner of the page.</p>
+        <a class="btn" href="https://x.com/home" target="_blank" rel="noopener">Open X <span class="arr">→</span></a>
+      </section>
+
+      <header class="top">
+        <div class="logo">
+          <svg viewBox="50 102 300 194" width="22" height="14" aria-hidden="true"><defs><linearGradient id="vordg" x1="56" y1="108" x2="344" y2="290" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path d="M82 108H344L318 154H56Z M126 176H300L274 222H100Z M170 244H256L230 290H144Z" fill="url(#vordg)" stroke="url(#vordg)" stroke-width="8" stroke-linejoin="round"/></svg>
+          <span>Vord</span>
+        </div>
+        <label class="switch" title="Pause or resume">
+          <span class="state" id="stateLabel">On</span>
+          <input type="checkbox" id="enabled" role="switch" />
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </header>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Interest mix</h2>
+          <span id="eventsLabel">0 signals</span>
+        </div>
+        <div class="alloc" id="alloc" aria-hidden="true"></div>
+        <ul class="legend" id="topics"></ul>
+        <ol class="steps" id="empty">
+          <li>Like, repost or reply on X as you normally would.</li>
+          <li>Vord works out the topic on this device.</li>
+          <li>A matching market appears in the corner of the page.</li>
+        </ol>
+        <div class="warm" id="warm" hidden>
+          <span id="warmText">0 of 3</span>
+          <span class="ticks" id="ticks"><i></i><i></i><i></i></span>
+        </div>
+        <dl class="kpis">
+          <div><dt>Signals</dt><dd id="sSignals">0</dd></div>
+          <div><dt>Shown</dt><dd id="sShown">0</dd></div>
+          <div><dt>Opened</dt><dd id="sClicks">0</dd></div>
+        </dl>
+      </section>
+
+      <button class="btn" id="pick">Show a market now <span class="arr">→</span></button>
+      <p class="toast" id="toast" role="status"></p>
+
+      <section class="group">
+        <div class="row">
+          <label for="sens">Frequency</label>
+          <div class="seg" id="sens" role="radiogroup" aria-label="Frequency">
+            <button data-v="low" role="radio">Low</button>
+            <button data-v="medium" role="radio">Normal</button>
+            <button data-v="high" role="radio">High</button>
+            <span class="seg-ind"></span>
+          </div>
+        </div>
+        <div class="row" id="mutedWrap" hidden>
+          <span>Muted</span>
+          <div class="chips" id="muted"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span class="feed" id="feed"><i></i><span>—</span></span>
+        <button class="link" id="clear">Clear data</button>
+      </footer>
+      <p class="privacy">
+        <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1 1 0 0 1 13 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor"/></svg>
+        Stored in this browser only. Nothing is sent to a server.
+      </p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
