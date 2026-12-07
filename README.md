@@ -83,7 +83,7 @@ node scripts/build-extension.mjs http://localhost:3000
 # 3. Chrome → chrome://extensions → Developer mode → Load unpacked → select extension/
 ```
 
-Then open [x.com](https://x.com) and like a few posts about something you follow. The popup shows the topics Vord has picked up, and "Show a market now" forces a pick.
+Then open [x.com](https://x.com) and like a few posts about something you follow. The popup shows the topics Vord has picked up, and "Show a market now" forces a pick about the post on your screen, or about your topics if nothing on that post is open. When it has to fall back, the card says so.
 
 To use the hosted feed instead, skip step 1 and run `node scripts/build-extension.mjs` (defaults to `https://vord.markets`).
 
@@ -98,7 +98,7 @@ node scripts/backtest.mjs https://vord.markets    # against production
 node scripts/world-snapshot.mjs                   # refresh lib/snapshot.json (needs WORLD_API_KEY)
 ```
 
-The backtest checks that every market links to its own page, that prices and close times are sane, and that for each of the 11 topics, liking three posts produces five on-topic picks from five different events. CI runs both suites on every push, and CodeQL scans the code.
+The backtest checks that every market links to its own page, that prices and close times are sane, and that for each of the 11 topics, liking three posts produces on-topic picks from different events (five, or as many as World lists for that topic). It also presses "Show a market now" eight times per topic and checks every pick stays on topic, and that no card claims an interest the user never showed. CI runs both suites on every push, and CodeQL scans the code.
 
 ## License
 
